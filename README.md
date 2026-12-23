@@ -60,3 +60,7 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/orders -ContentTyp
 Refresh Asha’s recommendations. The coffee and filter both match her history, so the basket adds another 2²/3 to the scale’s score. The scale moves ahead of chai with a score of **2.67** (rounded). Sending the same order again returns the original order ID and leaves the ranking unchanged.
 
 Use existing customer and product IDs, a UTC timestamp, and the price paid per unit in cents. A new order returns `201`. A retry with the same data returns `200`, even if the items are reordered. Reusing an external ID for different data returns `409`. Invalid fields or duplicate items return `400`, and an unknown customer or product returns `404`.
+
+## License
+
+BoughtTogether’s code is available under the [MIT License](LICENSE). Daqing Chen’s Online Retail dataset is licensed under CC BY 4.0. [Dataset and attribution](docs/online-retail-evaluation.md#what-counted)
