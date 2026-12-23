@@ -20,8 +20,13 @@ app.post('/api/orders', (req, res) => {
 
 app.get('/api/customers/:id/recommendations', (req, res) => {
   const customerId = Number(req.params.id);
-  const limit = Math.min(Math.max(Number(req.query.limit ?? 5), 1), 20);
   if (!Number.isInteger(customerId) || customerId <= 0) return res.status(400).json({ error: 'Customer id must be a positive integer.' });
+
+  const rawLimit = req.query.limit ?? '5';
+  const requestedLimit = typeof rawLimit === 'string' && rawLimit.trim() !== '' ? Number(rawLimit) : NaN;
+  if (!Number.isInteger(requestedLimit)) return res.status(400).json({ error: 'limit must be a single integer.' });
+  const limit = Math.min(Math.max(requestedLimit, 1), 20);
+
   const customer = db.prepare('SELECT id, name, email FROM customers WHERE id = ?').get(customerId);
   if (!customer) return res.status(404).json({ error: 'Customer not found.' });
   return res.json({ customer, recommendations: getRecommendations(customerId, limit) });

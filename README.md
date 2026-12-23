@@ -15,6 +15,8 @@ npm start
 
 The seed creates `data/recommendations.db` with five customers, six products, and eight orders. The API listens on port 3000 by default. Open [customer 1’s recommendations](http://localhost:3000/api/customers/1/recommendations) to try it.
 
+During development, `npm run dev` rebuilds the TypeScript files and starts the API. Run it again after editing the source.
+
 ## Why does chai rank first?
 
 In the [sample orders](sql/seed.sql), Asha (customer 1) has bought coffee beans, a filter, a mug, and chocolate. Two other customers bought Masala Chai Blend alongside something Asha has bought. Between those two orders they bought three units of chai.
@@ -27,6 +29,8 @@ Each matching order contributes 3 points, each distinct buyer contributes 1, and
 | Digital Kitchen Scale | 1 | 1 | 1 | 4.25 |
 
 An order counts once even if several items match Asha’s purchase history. Products she already bought and inactive products are excluded. A customer with no orders gets an empty list.
+
+Add `?limit=1` to get just the top recommendation. The default limit is 5. Integer limits are clamped to 1–20, and invalid values return `400`.
 
 To see pair counts across all customers, open [product affinity](http://localhost:3000/api/analytics/product-affinity). For a server status check, use [`/health`](http://localhost:3000/health).
 

@@ -7,7 +7,7 @@
     "build": "tsc",
     "seed": "node dist/seed.js",
     "start": "node dist/server.js",
-    "dev": "tsx src/server.ts"
+    "dev": "npm run build && node dist/server.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",
@@ -17,7 +17,6 @@
     "@types/better-sqlite3": "^7.6.12",
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }
 }
