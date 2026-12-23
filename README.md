@@ -1,65 +1,53 @@
 # BoughtTogether
 
-A from-scratch recommendation system that uses relational customer, order, order-item, and product data to identify products commonly bought together.
+BoughtTogether suggests products by looking at what other customers put in the same order. It runs as a TypeScript API backed by SQLite. The [ranking query](src/recommendations.ts) reads the order tables directly, so a new order can change the next response.
 
-## Recommendation approach
+## Run locally
 
-The first version uses explainable co-purchase scoring:
+From the project directory, with Node.js 20+ and npm installed, run these commands.
 
-`score = matching_orders × 3 + unique_buyers × 1 + units_sold × 0.25`
-
-For a customer, products already purchased are excluded. Remaining products are scored when they appeared in an order containing at least one product from that customer's history. This makes the result easy to inspect and gives us a strong database-oriented baseline before adding collaborative filtering or ML.
-
-## Requirements
-
-- Node.js 20+
-- npm
-
-## Run
-
-```powershell
+```sh
 npm install
 npm run build
 npm run seed
 npm start
 ```
 
-Then open:
+The seed creates `data/recommendations.db` with five customers, six products, and eight orders. The API listens on port 3000 by default. Open [customer 1’s recommendations](http://localhost:3000/api/customers/1/recommendations) to try it.
 
-- `http://localhost:3000/health`
-- `http://localhost:3000/api/customers/1/recommendations`
-- `http://localhost:3000/api/analytics/product-affinity`
+## Why does chai rank first?
 
-## Record an order
+In the [sample orders](sql/seed.sql), Asha (customer 1) has bought coffee beans, a filter, a mug, and chocolate. Two other customers bought Masala Chai Blend alongside something Asha has bought. Between those two orders they bought three units of chai.
 
-Send `POST /api/orders` with `Content-Type: application/json` using existing customer and product IDs. Use the ID from your order system as `externalOrderId`. Send `orderedAt` in UTC with seconds and optional milliseconds, and send the price paid per unit in cents.
+Each matching order contributes 3 points, each distinct buyer contributes 1, and each unit of the suggested product contributes 0.25. Here’s the result for Asha on a freshly seeded database.
 
-```json
+| Suggested product | Matching orders | Distinct buyers | Units | Score |
+| --- | ---: | ---: | ---: | ---: |
+| Masala Chai Blend | 2 | 2 | 3 | 8.75 |
+| Digital Kitchen Scale | 1 | 1 | 1 | 4.25 |
+
+An order counts once even if several items match Asha’s purchase history. Products she already bought and inactive products are excluded. A customer with no orders gets an empty list.
+
+To see pair counts across all customers, open [product affinity](http://localhost:3000/api/analytics/product-affinity). For a server status check, use [`/health`](http://localhost:3000/health).
+
+## Try a new order
+
+With the server running, paste this into PowerShell to record a purchase of coffee beans and three kitchen scales.
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/orders -ContentType 'application/json' -Body @'
 {
   "externalOrderId": "store-1001",
   "customerId": 2,
   "orderedAt": "2026-02-20T10:00:00Z",
   "items": [
     { "productId": 1, "quantity": 1, "unitPriceCents": 1299 },
-    { "productId": 5, "quantity": 2, "unitPriceCents": 2499 }
+    { "productId": 5, "quantity": 3, "unitPriceCents": 2499 }
   ]
 }
+'@
 ```
 
-The endpoint returns `201 Created` with `orderId` and `externalOrderId`. Retries with the same order data return `200 OK` and the original ID, even if the items are listed in a different order. Reusing the ID with different order data returns `409 Conflict`. Invalid fields or duplicate product IDs return `400 Bad Request`. An unknown customer or product returns `404 Not Found`. Recommendations and product affinity use the order as soon as it is saved.
+Refresh Asha’s recommendations. The scale now scores **9.00** and moves ahead of chai. Sending the same order again returns the original order ID and leaves the score at 9.00.
 
-## Project structure
-
-- `sql/schema.sql` — normalized SQLite schema and indexes
-- `sql/seed.sql` — demo customers, products, orders, and order items
-- `src/recommendations.ts` — co-purchase recommendation query and scoring
-- `src/orders.ts` — order validation and transactional ingestion
-- `src/server.ts` — HTTP API
-- `data/recommendations.db` — generated local database, ignored by Git
-
-## Next milestones
-
-1. Add time decay so recent purchases weigh more heavily.
-2. Add category diversity and price-range constraints.
-3. Add offline evaluation with precision@K and recall@K.
-4. Move from SQLite to PostgreSQL for production workloads.
+Use existing customer and product IDs, a UTC timestamp, and the price paid per unit in cents. A new order returns `201`. A retry with the same data returns `200`, even if the items are reordered. Reusing an external ID for different data returns `409`. Invalid fields or duplicate items return `400`, and an unknown customer or product returns `404`.

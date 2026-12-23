@@ -53,7 +53,7 @@ export function getRecommendations(customerId: number, limit = 5): Recommendatio
     category: row.category,
     priceCents: row.priceCents,
     score: row.score,
-    reason: `Frequently purchased with items in this customer's history (${row.coOrders} matching order${row.coOrders === 1 ? '' : 's'}).`
+    reason: `Bought alongside a previous purchase in ${row.coOrders} order${row.coOrders === 1 ? '' : 's'}.`
   }));
 }
 
