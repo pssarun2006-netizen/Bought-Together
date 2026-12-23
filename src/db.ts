@@ -2,10 +2,10 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const dataDir = path.resolve('data');
-fs.mkdirSync(dataDir, { recursive: true });
+const databasePath = path.resolve(process.env.RECOMMENDATIONS_DB ?? 'data/recommendations.db');
+fs.mkdirSync(path.dirname(databasePath), { recursive: true });
 
-export const db = new Database(path.join(dataDir, 'recommendations.db'));
+export const db = new Database(databasePath);
 db.pragma('foreign_keys = ON');
 
 export function initializeDatabase(): void {

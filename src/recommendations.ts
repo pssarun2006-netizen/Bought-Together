@@ -16,36 +16,26 @@ export function getRecommendations(customerId: number, limit = 5): Recommendatio
       SELECT DISTINCT oi.product_id
       FROM orders o JOIN order_items oi ON oi.order_id = o.id
       WHERE o.customer_id = @customerId
-    ), candidate_scores AS (
-      SELECT p.id AS product_id, p.sku, p.name, p.category, p.price_cents,
-        COUNT(DISTINCT o.id) AS co_orders,
-        COUNT(DISTINCT o.customer_id) AS unique_buyers,
-        SUM(oi.quantity) AS units_sold,
-        ROUND(
-          COUNT(DISTINCT o.id) * 3.0 +
-          COUNT(DISTINCT o.customer_id) * 1.0 +
-          SUM(oi.quantity) * 0.25, 2
-        ) AS score
+    ), matching_baskets AS MATERIALIZED (
+      SELECT oi.order_id, COUNT(*) AS overlap,
+        (SELECT COUNT(*) FROM order_items basket WHERE basket.order_id = oi.order_id) AS basket_size
       FROM order_items oi
-      JOIN orders o ON o.id = oi.order_id
-      JOIN products p ON p.id = oi.product_id
-      WHERE p.active = 1
-        AND p.id NOT IN (SELECT product_id FROM customer_products)
-        AND EXISTS (
-          SELECT 1 FROM order_items source_item
-          WHERE source_item.order_id = oi.order_id
-            AND source_item.product_id IN (SELECT product_id FROM customer_products)
-        )
-      GROUP BY p.id
+      JOIN customer_products history ON history.product_id = oi.product_id
+      GROUP BY oi.order_id
     )
-    SELECT product_id AS productId, sku, name, category, price_cents AS priceCents,
-      score, co_orders AS coOrders, unique_buyers AS uniqueBuyers
-    FROM candidate_scores
+    SELECT p.id AS productId, p.sku, p.name, p.category, p.price_cents AS priceCents,
+      ROUND(SUM(1.0 * b.overlap * b.overlap / b.basket_size), 8) AS score,
+      COUNT(*) AS coOrders
+    FROM matching_baskets b
+    JOIN order_items oi ON oi.order_id = b.order_id
+    JOIN products p ON p.id = oi.product_id
+    WHERE p.active = 1 AND p.id NOT IN (SELECT product_id FROM customer_products)
+    GROUP BY p.id
     ORDER BY score DESC, productId ASC
     LIMIT @limit;
   `;
 
-  const rows = db.prepare(sql).all({ customerId, limit }) as Array<Recommendation & { coOrders: number; uniqueBuyers: number }>;
+  const rows = db.prepare(sql).all({ customerId, limit }) as Array<Omit<Recommendation, 'reason'> & { coOrders: number }>;
   return rows.map((row) => ({
     productId: row.productId,
     sku: row.sku,

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
+    "test": "npm run build && node --test",
     "seed": "node dist/seed.js",
     "start": "node dist/server.js",
     "dev": "npm run build && node dist/server.js"
